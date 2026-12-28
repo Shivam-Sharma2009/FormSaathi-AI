@@ -42,7 +42,7 @@ FormSaathi AI supports **English and Hindi** and provides a clearly labelled **D
 - **Image-to-text OCR:** Reads JPG, PNG, and WEBP images using Tesseract.js, with English and Hindi language support.
 - **Evidence-aware results:** Shows supporting excerpts and validates model-provided evidence against the submitted notice text.
 - **Action checklist:** Presents practical next steps based on the information found in the notice.
-- **Demo Mode:** Uses rule-based extraction when AI is not configured or unavailable. Demo output is identified as non-AI output.
+- **Context-aware Demo Mode:** Uses rule-based notice patterns to summarize common postponement and cancellation announcements, recognize ordinal dates, and suggest source-grounded next steps when AI is not configured or unavailable. Demo output is clearly identified as non-AI output.
 - **Responsive interface:** Supports desktop and mobile layouts, light and dark themes, and a live Indian Standard Time clock.
 - **Loading experience:** Displays an animated skeleton while a notice is being analyzed, with reduced-motion support.
 - **Convenience features:** Supports image selection, drag-and-drop, and clipboard image pasting.
@@ -268,7 +268,7 @@ The GitHub Actions workflow runs on pushes and pull requests targeting \`main\`.
 - The API applies upload limits, request rate limiting, security headers, and CORS origin checks. These controls reduce risk but do not guarantee complete security.
 - OCR quality depends on image clarity, orientation, handwriting, and document layout. Review extracted text for mistakes.
 - AI output can omit, misinterpret, or incorrectly summarize source content. Evidence matching is a verification aid, not a guarantee of correctness.
-- Demo Mode uses heuristics rather than an AI model and may miss context or dates.
+- Demo Mode uses heuristics rather than an AI model. It recognizes selected notice patterns and date formats, but it can still miss context or interpret ambiguous wording incorrectly.
 - Always confirm deadlines, eligibility, fees, and required documents with the original notice or the relevant official authority.
 
 ## Contributing
