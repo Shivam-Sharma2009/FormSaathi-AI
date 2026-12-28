@@ -238,9 +238,10 @@ The response contains a structured analysis, including the mode, notice title, s
 | --- | --- |
 | \`mode\` | Indicates \`ai\` or \`demo\`. |
 | \`noticeTitle\` | Detected or generated notice title. |
+| \`issuingAuthority\` | Issuing organization when it can be identified from the notice; otherwise \`null\`. |
 | \`summary\` | Plain-language overview. |
 | \`keyPoints\` | Important statements with supporting evidence where available. |
-| \`deadlines\` | Dates found in the notice and their context. |
+| \`deadlines\` | Dates found in the notice and their context, including ordinal dates such as \`28th December 2026\`. |
 | \`requiredDocuments\` | Document mentions found in the source. |
 | \`eligibility\` | Eligibility-related conditions found in the source. |
 | \`actionChecklist\` | Suggested next steps. |
