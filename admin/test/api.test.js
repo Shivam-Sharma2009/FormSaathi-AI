@@ -77,10 +77,45 @@ test('health and demo analysis endpoints respond', { timeout: 25_000 }, async (t
   assert.equal(analysisResponse.status, 200);
   const analysis = await analysisResponse.json();
   assert.equal(analysis.mode, 'demo');
-  assert.match(analysis.summary, /demo/i);
+  assert.match(analysis.summary, /main information|main announcement/i);
   assert.ok(Array.isArray(analysis.deadlines));
   assert.ok(analysis.deadlines.some((item) => item.date === '15 November 2026'));
   assert.ok(analysis.requiredDocuments.length > 0);
+
+  const aktuNotice = [
+    'IMPORTANT NOTICE',
+    'Dear Students,',
+    'This is to inform you that the External Practical Examinations scheduled for 28th December 2026 have also been postponed in accordance with the latest circular issued by Dr. A.P.J. Abdul Kalam Technical University (AKTU), Lucknow.',
+    'The revised dates for the External Practical Examinations will be communicated shortly.',
+    'Students are advised to take note of this information and stay updated regarding the revised examination schedule'
+  ].join('\\n');
+  const aktuForm = new FormData();
+  aktuForm.append('language', 'en');
+  aktuForm.append('text', aktuNotice);
+  const aktuResponse = await fetch(`${baseUrl}/api/analyze`, { method: 'POST', body: aktuForm });
+  assert.equal(aktuResponse.status, 200);
+  const aktu = await aktuResponse.json();
+  assert.equal(aktu.mode, 'demo');
+  assert.equal(aktu.noticeTitle, 'External Practical Examinations Postponed');
+  assert.match(aktu.summary, /28th December 2026 have been postponed/i);
+  assert.match(aktu.summary, /communicated shortly/i);
+  assert.equal(aktu.keyPoints.some((item) => /Dear Students/i.test(item.text)), false);
+  assert.ok(aktu.keyPoints.length >= 3);
+  assert.ok(aktu.deadlines.some((item) => item.date === '28th December 2026'));
+  assert.match(aktu.deadlines.find((item) => item.date === '28th December 2026').detail, /originally scheduled examination date/i);
+  assert.equal(aktu.requiredDocuments.length, 0);
+  assert.equal(aktu.actionChecklist.length, 3);
+  assert.match(aktu.actionChecklist[0].task, /official AKTU announcements/i);
+  assert.equal(aktu.issuingAuthority, 'Dr. A.P.J. Abdul Kalam Technical University (AKTU), Lucknow');
+
+  const hindiForm = new FormData();
+  hindiForm.append('language', 'hi');
+  hindiForm.append('text', aktuNotice);
+  const hindiResponse = await fetch(`${baseUrl}/api/analyze`, { method: 'POST', body: hindiForm });
+  assert.equal(hindiResponse.status, 200);
+  const hindi = await hindiResponse.json();
+  assert.match(hindi.summary, /स्थगित/);
+  assert.match(hindi.actionChecklist[0].task, /AKTU/i);
 
   const emptyForm = new FormData();
   emptyForm.append('language', 'en');
