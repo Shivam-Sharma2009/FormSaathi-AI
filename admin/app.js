@@ -45,43 +45,178 @@ app.get(['/api/health', '/health'], (_req, res) => {
   });
 });
 
+const DATE_PATTERN = /\b(?:\d{1,2}(?:st|nd|rd|th)?\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4}|(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{1,2}(?:st|nd|rd|th)?,?\s+\d{4}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4})\b/gi;
+
+function cleanNoticeLines(text) {
+  return text.split(/\r?\n/)
+    .map((line) => line.replace(/\s+/g, ' ').trim())
+    .filter((line) => line && !/^(?:dear\s+(?:students|sir|madam|all)|hello|hi|regards|thanks)[\s,!.]*$/i.test(line));
+}
+
+function findNoticeSubject(text, lines) {
+  const subjectPatterns = [
+    /\b((?:external|internal)\s+(?:practical|theory)\s+examinations?)\b/i,
+    /\b((?:semester|annual)\s+examinations?)\b/i,
+    /\b((?:scholarship)\s+(?:applications?|registration|forms?))\b/i,
+    /\b(admission(?:s)?(?:\s+process|\s+schedule|\s+registration)?)\b/i,
+    /\b(application(?:\s+submission)?\s+deadline)\b/i
+  ];
+  for (const pattern of subjectPatterns) {
+    const match = text.match(pattern);
+    if (match?.[1]) return match[1].replace(/\b\w/g, (letter) => letter.toUpperCase());
+  }
+  const first = lines.find((line) => !/^(?:important\s+notice|notice|circular|notification)$/i.test(line));
+  return first ? first.replace(/[.!:]+$/, '').slice(0, 100) : 'Notice';
+}
+
+function findNoticeDates(text, lines) {
+  const results = [];
+  const seen = new Set();
+  for (const line of lines) {
+    for (const match of line.matchAll(DATE_PATTERN)) {
+      const date = match[0].replace(/\s+/g, ' ').trim();
+      const key = date.toLocaleLowerCase();
+      if (seen.has(key)) continue;
+      seen.add(key);
+      results.push({ date, sourceLine: line });
+      if (results.length >= 12) return results;
+    }
+  }
+  return results;
+}
+
 function demoAnalysis(text, language) {
-  const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
-  const dateRegex = /\b(?:\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{1,2}\s+(?:January|February|March|April|May|June|July|August|September|October|November|December)\s+\d{4})\b/gi;
-  const dates = text.match(dateRegex) || [];
+  const lines = cleanNoticeLines(text);
+  const normalized = text.replace(/\s+/g, ' ').trim();
+  const dates = findNoticeDates(text, lines);
+  const subject = findNoticeSubject(text, lines);
+  const isPostponed = /\b(postponed|postponement|deferred|put\s+off)\b/i.test(normalized)
+    || /स्थगित|टाल दिया गया/i.test(normalized);
+  const isCancelled = /\b(cancelled|canceled|cancellation)\b/i.test(normalized)
+    || /रद्द/i.test(normalized);
+  const revisedDateLine = lines.find((line) => /\b(revised|new|fresh|rescheduled)\s+(?:dates?|schedule|timetable)\b|नई\s+तारीख|संशोधित\s+तिथि/i.test(line));
+  const adviceLine = lines.find((line) => /\b(advised|requested|instructed|directed|stay\s+updated|keep\s+checking)\b|सूचित|अपडेट/i.test(line));
+  const authority = /\bAKTU\b|Abdul Kalam Technical University/i.test(normalized)
+    ? 'Dr. A.P.J. Abdul Kalam Technical University (AKTU), Lucknow'
+    : '';
+
   const documentLines = lines.filter((line) => /document|certificate|Aadhaar|identity|income|caste|photo|signature|marksheet|bank account|प्रमाणपत्र|दस्तावेज़|आधार/i.test(line));
+  const keyPointLines = lines.filter((line) => {
+    if (/^(?:important\s+notice|notice|circular|notification|dear\b)/i.test(line)) return false;
+    if (line.length < 35 || line.split(/\s+/).length < 6) return false;
+    return /\b(postponed|postponement|cancelled|canceled|deadline|last date|must submit|applications? will|students are advised|eligible students|revised dates)\b|स्थगित|अंतिम तिथि/i.test(line);
+  }).slice(0, 6);
+
+  let noticeTitle = lines.find((line) => !/^(?:important\s+notice|notice|circular|notification|dear\b)/i.test(line) && line.length >= 8) || 'Notice analysis';
+  if (isPostponed) noticeTitle = subject + ' Postponed';
+  else if (isCancelled) noticeTitle = subject + ' Cancelled';
+  noticeTitle = noticeTitle.replace(/[.!:]+$/, '').slice(0, 140);
+
+  let summary;
+  if (isPostponed) {
+    const dateText = dates[0]?.date;
+    if (language === 'hi') {
+      summary = subject + ' स्थगित कर दी गई हैं' + (dateText ? '। पहले निर्धारित तारीख ' + dateText + ' थी' : '') + '। नई तारीखें अभी घोषित नहीं हुई हैं' + (revisedDateLine ? ' और नोटिस के अनुसार जल्द सूचित की जाएँगी' : '') + '।';
+    } else {
+      summary = subject + ' scheduled' + (dateText ? ' for ' + dateText : '') + ' have been postponed. Revised dates have not yet been announced' + (revisedDateLine ? '; the notice says they will be communicated shortly' : '') + '.';
+    }
+  } else if (isCancelled) {
+    summary = language === 'hi'
+      ? subject + ' रद्द कर दी गई हैं। आगे की प्रक्रिया या किसी नई तारीख की जानकारी इस नोटिस में स्पष्ट नहीं है।'
+      : subject + ' have been cancelled. This notice does not clearly state whether a replacement date or further process will be provided.';
+  } else {
+    const meaningful = keyPointLines[0] || lines.find((line) => line.length > 35);
+    summary = meaningful
+      ? (language === 'hi' ? 'इस नोटिस में मुख्य जानकारी यह है: ' + meaningful : 'The main information in this notice is: ' + meaningful)
+      : (language === 'hi'
+        ? 'दिए गए टेक्स्ट से कोई स्पष्ट मुख्य घोषणा नहीं निकाली जा सकी। कृपया पूरा नोटिस जाँचें।'
+        : 'The main announcement could not be identified confidently from the supplied text. Review the complete notice.');
+  }
+
+  const evidenceFor = (pattern) => lines.find((line) => pattern.test(line)) || null;
+  let keyPoints = keyPointLines.map((value) => ({ text: value, evidence: value }));
+
+  if (isPostponed) {
+    keyPoints = [];
+    const postponementLine = evidenceFor(/\b(postponed|postponement|deferred|put\s+off)\b|स्थगित/i);
+    if (postponementLine) keyPoints.push({
+      text: language === 'hi' ? subject + ' स्थगित कर दी गई हैं।' : subject + ' have been postponed.',
+      evidence: postponementLine
+    });
+    if (dates[0]) keyPoints.push({
+      text: language === 'hi' ? 'नोटिस में पहले की तारीख ' + dates[0].date + ' दी गई है।' : 'The previous schedule listed ' + dates[0].date + '.',
+      evidence: dates[0].sourceLine
+    });
+    if (revisedDateLine) keyPoints.push({
+      text: language === 'hi' ? 'नई परीक्षा तारीखें जल्द बताई जाएँगी।' : 'Revised examination dates will be communicated shortly.',
+      evidence: revisedDateLine
+    });
+    if (adviceLine && keyPoints.length < 4) keyPoints.push({
+      text: language === 'hi' ? 'छात्रों को अपडेट रहने की सलाह दी गई है।' : 'Students have been advised to stay updated.',
+      evidence: adviceLine
+    });
+  }
+
+  const deadlines = dates.map(({ date, sourceLine }) => ({
+    date,
+    detail: /\b(scheduled|exam|examination|held|conducted)\b|परीक्षा/i.test(sourceLine)
+      ? (language === 'hi' ? 'यह तारीख मूल परीक्षा कार्यक्रम में दी गई थी; नोटिस के अनुसार परीक्षा स्थगित है।' : 'This is the originally scheduled examination date; the notice says the examination has been postponed.')
+      : (language === 'hi' ? 'यह तारीख नोटिस के टेक्स्ट में मिली है; इसका संदर्भ मूल नोटिस से जाँचें।' : 'This date appears in the notice; check the source line to confirm what it refers to.'),
+    evidence: sourceLine
+  }));
+
+  let actionChecklist;
+  if (isPostponed) {
+    actionChecklist = language === 'hi'
+      ? [
+          { task: '1. नई प्रायोगिक परीक्षा तारीखों के लिए AKTU की आधिकारिक घोषणाएँ जाँचें।', evidence: revisedDateLine },
+          { task: '2. अपने कॉलेज या विभाग के नोटिस और संदेशों पर नज़र रखें।', evidence: adviceLine },
+          { task: '3. संशोधित आधिकारिक टाइमटेबल जारी होने तक पुरानी तारीख को परीक्षा की नई तारीख न मानें।', evidence: dates[0]?.sourceLine || null }
+        ]
+      : [
+          { task: '1. Check official AKTU announcements for the revised practical examination dates.', evidence: revisedDateLine },
+          { task: '2. Monitor notices and messages from your college or department for updates.', evidence: adviceLine },
+          { task: '3. Do not treat the postponed date as the new examination date; wait for the revised official timetable.', evidence: dates[0]?.sourceLine || null }
+        ];
+  } else if (isCancelled) {
+    actionChecklist = language === 'hi'
+      ? [
+          { task: '1. रद्द होने की पुष्टि के लिए मूल आधिकारिक नोटिस सुरक्षित रखें।', evidence: evidenceFor(/\b(cancelled|canceled|cancellation)\b|रद्द/i) },
+          { task: '2. आगे की प्रक्रिया या नई तारीख के लिए संबंधित संस्था की आधिकारिक सूचना जाँचें।', evidence: revisedDateLine },
+          { task: '3. संस्था से पुष्टि किए बिना कोई नई तारीख या प्रक्रिया न मानें।', evidence: null }
+        ]
+      : [
+          { task: '1. Keep the original notice as confirmation of the cancellation.', evidence: evidenceFor(/\b(cancelled|canceled|cancellation)\b|रद्द/i) },
+          { task: '2. Check the authority’s official updates for any further process or replacement date.', evidence: revisedDateLine },
+          { task: '3. Do not assume a new date or procedure unless the authority confirms it.', evidence: null }
+        ];
+  } else {
+    actionChecklist = language === 'hi'
+      ? [
+          { task: '1. नोटिस में बताई गई तारीखों और निर्देशों को मूल दस्तावेज़ से मिलाएँ।', evidence: dates[0]?.sourceLine || null },
+          { task: '2. पात्रता और जरूरी दस्तावेज़ों की पुष्टि संबंधित आधिकारिक स्रोत से करें।', evidence: documentLines[0] || null },
+          { task: '3. आगे की जानकारी के लिए जारी करने वाली संस्था की आधिकारिक घोषणाएँ देखें।', evidence: null }
+        ]
+      : [
+          { task: '1. Cross-check the dates and instructions against the original notice.', evidence: dates[0]?.sourceLine || null },
+          { task: '2. Confirm eligibility and required documents with the relevant official source.', evidence: documentLines[0] || null },
+          { task: '3. Check announcements from the issuing authority for further updates.', evidence: null }
+        ];
+  }
 
   return {
     mode: 'demo',
-    noticeTitle: lines[0]?.slice(0, 140) || 'Notice analysis',
-    summary: language === 'hi'
-      ? 'यह डेमो मोड है। नीचे की बातें आपके दिए गए टेक्स्ट से नियमों के आधार पर निकाली गई हैं, किसी AI मॉडल से सत्यापित नहीं हैं।'
-      : 'This is heuristic demo mode. The items below were detected from your text and were not generated or verified by an AI model.',
-    keyPoints: lines.slice(0, 5).map((value) => ({ text: value, evidence: value })),
-    deadlines: [...new Set(dates)].map((date) => ({
-      date,
-      detail: language === 'hi' ? 'तारीख टेक्स्ट में मिली है; यह किस चीज़ की तारीख है, मूल नोटिस से जाँचें।' : 'Date found in the source text; check the original notice to understand what it refers to.',
-      evidence: date
-    })),
+    noticeTitle,
+    summary,
+    keyPoints,
+    deadlines,
     requiredDocuments: documentLines.slice(0, 8).map((value) => ({ name: value, evidence: value })),
     eligibility: [],
-    actionChecklist: [
-      {
-        task: language === 'hi' ? 'मूल नोटिस में अंतिम तिथि और समय जाँचें।' : 'Verify the final date and time in the original notice.',
-        evidence: lines.find((line) => /last date|deadline|submit before|by \d|अंतिम तिथि/i.test(line)) || null
-      },
-      {
-        task: language === 'hi' ? 'दस्तावेज़ों की सूची आधिकारिक निर्देशों से मिलाएँ।' : 'Cross-check document requirements against the official instructions.',
-        evidence: documentLines[0] || null
-      },
-      {
-        task: language === 'hi' ? 'पात्रता और शुल्क की आधिकारिक पुष्टि करें।' : 'Confirm eligibility and fees from the official source.',
-        evidence: null
-      }
-    ],
+    actionChecklist,
     caveats: [language === 'hi'
-      ? 'डेमो मोड में AI मॉडल उपयोग नहीं हुआ। महत्वपूर्ण निर्णय से पहले आधिकारिक नोटिस सत्यापित करें।'
-      : 'No AI model was used in demo mode. Verify the official notice before making important decisions.']
+      ? 'यह नियम-आधारित डेमो विश्लेषण है, AI द्वारा सत्यापित नहीं। महत्वपूर्ण तारीखों और निर्देशों की पुष्टि मूल आधिकारिक नोटिस से करें।'
+      : 'This is rule-based Demo Mode, not AI-generated or independently verified. Confirm important dates and instructions against the original official notice.'],
+    issuingAuthority: authority || null
   };
 }
 
