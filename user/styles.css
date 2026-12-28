@@ -127,3 +127,11 @@ footer{row-gap:12px}
 @keyframes skeleton-shimmer{100%{transform:translateX(100%)}}
 @media(max-width:620px){.skeleton-grid{grid-template-columns:1fr;gap:12px}.skeleton-heading{align-items:flex-start}.skeleton-pill{width:76px;height:27px}.skeleton-title{height:22px;width:88%}.skeleton-summary{padding:13px;gap:10px}}
 @media(prefers-reduced-motion:reduce){.skeleton-shape:after{animation:none;transform:none;background:transparent}}
+
+
+/* Issuing authority detail in analysis results */
+.authority-card{display:flex;align-items:flex-start;gap:10px;margin:0 0 20px;padding:13px 15px;background:var(--mint);border:1px solid var(--line);border-radius:10px}
+.authority-card strong{flex:0 0 auto;color:var(--green);font-size:12px}
+.authority-card p{margin:0;color:var(--ink);font-size:13px;line-height:1.6}
+:root[data-theme="dark"] .authority-card{background:#20372a;border-color:#354f40}
+@media(max-width:620px){.authority-card{flex-direction:column;gap:4px}}
