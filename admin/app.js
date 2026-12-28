@@ -40,7 +40,7 @@ app.get(['/api/health', '/health'], (_req, res) => {
   res.json({
     status: 'ok',
     service: 'formsaathi-admin',
-    aiConfigured: Boolean(process.env.AI_BASE_URL && process.env.AI_MODEL),
+    aiConfigured: Boolean(process.env.AI_BASE_URL?.trim() && process.env.AI_MODEL?.trim() && process.env.AI_API_KEY?.trim()),
     ocrLanguages: OCR_LANGS
   });
 });
@@ -247,7 +247,7 @@ async function analyzeWithAI(text, language) {
   const base = process.env.AI_BASE_URL?.trim();
   const apiKey = process.env.AI_API_KEY?.trim();
   const model = process.env.AI_MODEL?.trim();
-  if (!base || !model) return demoAnalysis(text, language);
+  if (!base || !model || !apiKey) return demoAnalysis(text, language);
 
   const baseClean = base.replace(/\/+$/, '');
   const isGeminiDirect = baseClean.includes('generativelanguage.googleapis.com') && !baseClean.includes('/openai');
