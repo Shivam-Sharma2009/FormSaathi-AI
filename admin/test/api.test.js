@@ -88,7 +88,7 @@ test('health and demo analysis endpoints respond', { timeout: 25_000 }, async (t
     'This is to inform you that the External Practical Examinations scheduled for 28th December 2026 have also been postponed in accordance with the latest circular issued by Dr. A.P.J. Abdul Kalam Technical University (AKTU), Lucknow.',
     'The revised dates for the External Practical Examinations will be communicated shortly.',
     'Students are advised to take note of this information and stay updated regarding the revised examination schedule'
-  ].join('\\n');
+  ].join('\n');
   const aktuForm = new FormData();
   aktuForm.append('language', 'en');
   aktuForm.append('text', aktuNotice);
