@@ -17,9 +17,9 @@ const TRANSLATIONS = {
     analyzeButton:'Understand this notice',analyzing:'Reading your notice…',howTitle:'How it works',stepOneTitle:'Add a notice',stepOneText:'Paste instructions or add a readable notice image.',
     stepTwoTitle:'Find key details',stepTwoText:'Organize dates, document mentions, and eligibility clues.',stepThreeTitle:'Verify the source',stepThreeText:'Review quoted evidence and compare it with the original.',
     disclaimer:'Helpful, not authoritative. Confirm deadlines, fees, eligibility, and document requirements against the official notice.',
-    resultsEyebrow:'YOUR ACTION BRIEF',summary:'In simple words',points:'Important points',dates:'Dates found',docs:'Documents mentioned',eligibility:'Eligibility clues',
+    resultsEyebrow:'YOUR ACTION BRIEF',summary:'In simple words',points:'Important points',dates:'Dates found',docs:'Documents mentioned',eligibility:'Eligibility clues',issuer:'Issuing authority',
     checklist:'Your next steps',caveats:'Please double-check',evidence:'Source evidence',noEvidence:'No supporting excerpt is available for this item.',
-    demo:'DEMO MODE',ai:'AI ANALYSIS',demoExplain:'This is rule-based demo output, not AI-generated analysis. The configured AI provider is unavailable or out of quota right now. Verify the notice against its official source.',
+    demo:'DEMO MODE',ai:'AI ANALYSIS',demoExplain:'This is rule-based Demo Mode, not AI-generated analysis. It identifies common notice patterns, but may miss context. Verify all important details against the original official notice.',
     trustTitle:'Helpful, not authoritative.',trustText:'FormSaathi AI is independent and is not affiliated with any government body. If AI is configured, extracted notice text is sent to your selected model provider.',
     noStorage:'No permanent upload storage by default',serverKeys:'Server-side AI credentials',
     footerNote:'Independent information tool · Not an official government website',fileError:'Choose a JPG, PNG or WEBP image up to 5 MB.',
@@ -40,7 +40,7 @@ const TRANSLATIONS = {
     analyzeButton:'नोटिस समझें',analyzing:'नोटिस पढ़ रहे हैं…',howTitle:'कैसे काम करता है',stepOneTitle:'नोटिस जोड़ें',stepOneText:'निर्देश पेस्ट करें या साफ़ तस्वीर जोड़ें।',
     stepTwoTitle:'ज़रूरी जानकारी निकालें',stepTwoText:'तारीखें, दस्तावेज़ और पात्रता से जुड़े संकेत व्यवस्थित करें।',stepThreeTitle:'मूल स्रोत जाँचें',stepThreeText:'दिए गए प्रमाण को मूल नोटिस से मिलाएँ।',
     disclaimer:'यह मददगार जानकारी है, आधिकारिक निर्णय नहीं। अंतिम तिथि, शुल्क, पात्रता और दस्तावेज़ मूल नोटिस से जाँचें।',
-    resultsEyebrow:'आपके अगले कदम',summary:'आसान भाषा में',points:'ज़रूरी बातें',dates:'मिली हुई तारीखें',docs:'दस्तावेज़',eligibility:'पात्रता की जानकारी',
+    resultsEyebrow:'आपके अगले कदम',summary:'आसान भाषा में',points:'ज़रूरी बातें',dates:'मिली हुई तारीखें',docs:'दस्तावेज़',eligibility:'पात्रता की जानकारी',issuer:'जारी करने वाली संस्था',
     checklist:'अब क्या करें',caveats:'इन बातों की पुष्टि करें',evidence:'मूल नोटिस का प्रमाण',noEvidence:'इस जानकारी के लिए सहायक अंश नहीं मिला।',
     demo:'डेमो मोड',ai:'AI विश्लेषण',demoExplain:'यह नियमों पर आधारित डेमो है, AI से बना विश्लेषण नहीं। अभी AI सेवा उपलब्ध नहीं है या उसकी quota सीमा आ गई है। मूल सरकारी स्रोत से जानकारी की पुष्टि करें।',
     trustTitle:'मददगार जानकारी, आधिकारिक निर्णय नहीं।',trustText:'FormSaathi AI स्वतंत्र टूल है और किसी सरकारी संस्था से जुड़ा नहीं है। AI सेट होने पर नोटिस का निकाला गया टेक्स्ट चुने गए model provider को भेजा जाता है।',
@@ -284,6 +284,13 @@ function renderResults(result) {
   summaryContent.append(makeElement('h3', '', t('summary')), makeElement('p', '', result.summary || t('notStated')));
   summary.append(summaryContent);
   resultPanel.append(summary);
+
+  if (result.issuingAuthority) {
+    const authorityCard = makeElement('div', 'authority-card');
+    authorityCard.append(makeElement('strong', '', t('issuer')));
+    authorityCard.append(makeElement('p', '', result.issuingAuthority));
+    resultPanel.append(authorityCard);
+  }
 
   const grid = makeElement('div', 'results-grid');
   const sections = [
